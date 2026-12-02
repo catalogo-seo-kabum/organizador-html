@@ -329,13 +329,11 @@ class AutomacaoApp:
 
         if not valor_digitado:
             if self.api_ativa:
-                # Se já existe uma salva no placeholder e o usuário só clicou no botão, volta para a aba principal
                 self.notebook.select(self.aba_conteudo)
                 return
             messagebox.showwarning("Campo Vazio", "Insira uma chave Public Key da iLoveAPI antes de salvar.")
             return
 
-        # Permite colar uma ou várias chaves separadas por vírgula ou quebra de linha
         novas_chaves = [c.strip() for c in re.split(r'[\n,;]+', valor_digitado) if c.strip()]
         for chave in novas_chaves:
             if chave not in self.apis_salvas:
@@ -352,7 +350,6 @@ class AutomacaoApp:
         self.atualizar_lista_visual_apis()
 
         self.log(f"API salva e ativada! Total de chaves salvas: {len(self.apis_salvas)}", "success")
-        # Volta automaticamente para a aba de subir conteúdo
         self.notebook.select(self.aba_conteudo)
 
     def usar_api_selecionada(self):
@@ -593,7 +590,6 @@ class AutomacaoApp:
     # FLUXO DE FILA E ORGANIZAÇÃO DO PROJETO
     # =========================================================
     def soltar_arquivo(self, event):
-        # Garante foco na aba principal ao soltar um ZIP
         self.notebook.select(self.aba_conteudo)
 
         arquivos_arrastados = self.root.tk.splitlist(event.data)
@@ -807,7 +803,6 @@ class AutomacaoApp:
     # COMPRESSÃO NA NUVEM COM SUPORTE ÀS APIS SALVAS
     # =========================================================
     def autenticar_iloveapi(self, session, base_url):
-        """Tenta autenticar com a API ativa; se falhar e houver outras salvas, tenta as próximas."""
         chaves_para_tentar = []
         if self.api_ativa:
             chaves_para_tentar.append(self.api_ativa)
@@ -925,12 +920,62 @@ class AutomacaoApp:
             self.log(f"Erro API: {e}", 'error')
 
     # =========================================================
+    # VALIDAÇÃO DE DOCTYPE E META TAGS ESSENCIAIS DO HTML
+    # =========================================================
+    def validar_estrutura_html(self, conteudo):
+        self.log("\n>> Verificando DOCTYPE, charset e viewport no HTML...")
+         conteudo_limpo = conteudo.lstrip('\ufeff')
+
+        # 1. Garante <!DOCTYPE html> na primeira linha
+        if not re.search(r'<!doctype\s+html\b', conteudo_limpo, re.IGNORECASE):
+            conteudo_limpo = f"<!DOCTYPE html>\n{conteudo_limpo.lstrip()}"
+            self.log("   [HTML] Inserido <!DOCTYPE html> na primeira linha.", "success")
+
+        # 2. Verifica existência de charset e viewport
+        tem_charset = bool(re.search(r'<meta\b[^>]*\bcharset\s*=', conteudo_limpo, re.IGNORECASE))
+        tem_viewport = bool(re.search(r'<meta\b[^>]*\bname\s*=\s*["\']viewport["\']', conteudo_limpo, re.IGNORECASE))
+
+        tags_faltantes = []
+        if not tem_charset:
+            tags_faltantes.append('<meta charset="UTF-8">')
+            self.log('   [HTML] Meta charset ausente -> inserindo <meta charset="UTF-8">.', "success")
+        if not tem_viewport:
+            tags_faltantes.append('<meta name="viewport" content="width=device-width, initial-scale=1.0">')
+            self.log('   [HTML] Meta viewport ausente -> inserindo meta viewport.', "success")
+
+        # 3. Insere dentro de <head> (se existir) ou logo abaixo de <!DOCTYPE html> (se não houver <head>)
+        if tags_faltantes:
+            match_head = re.search(r'<head\b[^>]*>', conteudo_limpo, re.IGNORECASE)
+            if match_head:
+                bloco = "\n    " + "\n    ".join(tags_faltantes)
+                pos = match_head.end()
+                conteudo_limpo = conteudo_limpo[:pos] + bloco + conteudo_limpo[pos:]
+                self.log("   [HTML] Meta tags adicionadas dentro de <head>.", "normal")
+            else:
+                match_doctype = re.search(r'<!doctype\s+html[^>]*>', conteudo_limpo, re.IGNORECASE)
+                bloco = "\n" + "\n".join(tags_faltantes)
+                if match_doctype:
+                    pos = match_doctype.end()
+                    conteudo_limpo = conteudo_limpo[:pos] + bloco + conteudo_limpo[pos:]
+                else:
+                    conteudo_limpo = "\n".join(tags_faltantes) + "\n" + conteudo_limpo
+                self.log("   [HTML] Tag <head> ausente: meta tags inseridas logo abaixo do DOCTYPE.", "warning")
+        else:
+            self.log("   [HTML] DOCTYPE, charset e viewport já estão presentes.")
+
+        return conteudo_limpo
+
+    # =========================================================
     # ATUALIZAÇÃO DE CAMINHOS NO HTML E CSS
     # =========================================================
     def corrigir_caminhos_html(self, html_file, videos_convertidos, svgs_convertidos):
-        self.log("\n>> Padronizando HTML (src, href, srcset)...")
         with open(html_file, 'r', encoding='utf-8', errors='ignore') as f:
             conteudo = f.read()
+
+        # Valida e injeta DOCTYPE, charset e viewport antes de padronizar os caminhos
+        conteudo = self.validar_estrutura_html(conteudo)
+
+        self.log("\n>> Padronizando HTML (src, href, srcset)...")
 
         conversoes_nomes = {**videos_convertidos, **svgs_convertidos}
         for nome_antigo, nome_novo in conversoes_nomes.items():
