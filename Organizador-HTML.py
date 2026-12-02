@@ -924,7 +924,7 @@ class AutomacaoApp:
     # =========================================================
     def validar_estrutura_html(self, conteudo):
         self.log("\n>> Verificando DOCTYPE, charset e viewport no HTML...")
-         conteudo_limpo = conteudo.lstrip('\ufeff')
+        conteudo_limpo = conteudo.lstrip('\ufeff')
 
         # 1. Garante <!DOCTYPE html> na primeira linha
         if not re.search(r'<!doctype\s+html\b', conteudo_limpo, re.IGNORECASE):
