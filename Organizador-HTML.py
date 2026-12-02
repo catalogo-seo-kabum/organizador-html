@@ -42,7 +42,7 @@ except ImportError:
 # =========================================================
 # CONFIGURAÇÃO DA API (iLoveAPI) e REGRAS DE DIMENSÃO
 # =========================================================
-PUBLIC_KEY = "project_public_959a38b6d7cbc3c79b8b79aa176ffa15_Xb49ef5dcd6babfec61fbcf2eda40794a3cee"
+PUBLIC_KEY = ""
 LARGURA_MAXIMA_PX = 1500
 
 
